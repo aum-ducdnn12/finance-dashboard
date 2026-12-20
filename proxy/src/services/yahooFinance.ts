@@ -96,9 +96,9 @@ export const yahooFinanceService = {
       throw ProxyError.notFound(symbol);
     }
 
-    const detail  = modules.summaryDetail      ?? {};
-    const profile = modules.assetProfile       ?? {};
-    const stats   = modules.defaultKeyStatistics ?? {};
+    const detail  = modules.summaryDetail      ?? {} as Record<string, unknown>;
+    const profile = modules.assetProfile       ?? {} as Record<string, unknown>;
+    const stats   = modules.defaultKeyStatistics ?? {} as Record<string, unknown>;
 
     return {
       symbol,
@@ -132,7 +132,11 @@ export const yahooFinanceService = {
     }
 
     return (result.quotes ?? [])
-      .filter((r) => r.quoteType === 'EQUITY' || r.quoteType === 'ETF')
+      .filter((r): r is typeof r & { quoteType: string; symbol: string } =>
+        'quoteType' in r &&
+        'symbol' in r &&
+        (r.quoteType === 'EQUITY' || r.quoteType === 'ETF')
+      )
       .slice(0, 8)
       .map((r) => ({
         symbol:    r.symbol,
