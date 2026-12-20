@@ -19,6 +19,7 @@ export default defineConfig({
         'src/components/layout/**',
         'src/components/dashboard/DashboardPage.tsx',
         'src/components/dashboard/TickerSelector.tsx',
+        'src/services/quotes.ts',
         'src/main.tsx',
         'src/vite-env.d.ts',
       ],
