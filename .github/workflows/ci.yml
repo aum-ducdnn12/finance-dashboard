@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    name: Typecheck · Lint · Test · Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install proxy dependencies
+        run: npm ci
+        working-directory: proxy
+
+      - name: Typecheck (client)
+        run: npm run typecheck
+
+      - name: Typecheck (proxy)
+        run: npm run typecheck
+        working-directory: proxy
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit & integration tests
+        run: npm run test:coverage
+
+      - name: Production build
+        run: npm run build

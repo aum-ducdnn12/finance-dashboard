@@ -1,0 +1,37 @@
+.header {
+  background: #1a1f36;
+  border-bottom: 1px solid #2d3348;
+  padding: 0 20px;
+}
+
+.inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.title {
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.subtitle {
+  font-size: 12px;
+  color: #8892a4;
+}

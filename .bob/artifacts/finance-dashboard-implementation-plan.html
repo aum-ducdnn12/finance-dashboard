@@ -1,0 +1,514 @@
+
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Finance Dashboard — Implementation Plan</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #1f2328;
+    background: #ffffff;
+    padding: 32px 16px 48px;
+  }
+  .page { max-width: 760px; margin: 0 auto; }
+
+  h1 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .subtitle { color: #57606a; font-size: 13px; margin-bottom: 32px; }
+
+  h2 {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1f2328;
+    margin: 28px 0 10px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  h3 { font-size: 13px; font-weight: 700; color: #1f2328; margin: 14px 0 4px; }
+
+  p { margin-bottom: 8px; }
+
+  ul, ol { padding-left: 20px; margin-bottom: 10px; }
+  li { margin-bottom: 3px; }
+
+  code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 12px;
+    background: #f7f8fa;
+    border: 1px solid #e5e7eb;
+    border-radius: 3px;
+    padding: 1px 5px;
+    color: #1f2328;
+  }
+
+  pre {
+    background: #f7f8fa;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    margin-bottom: 12px;
+    color: #1f2328;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+  th {
+    background: #f7f8fa;
+    border: 1px solid #e5e7eb;
+    padding: 7px 10px;
+    text-align: left;
+    font-weight: 600;
+  }
+  td {
+    border: 1px solid #e5e7eb;
+    padding: 6px 10px;
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: #fafbfc; }
+
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 10px;
+    margin-right: 4px;
+  }
+  .badge-blue   { background: #dbeafe; color: #1d4ed8; }
+  .badge-purple { background: #ede9fe; color: #6d28d9; }
+  .badge-green  { background: #dcfce7; color: #15803d; }
+  .badge-orange { background: #fff7ed; color: #c2410c; }
+  .badge-gray   { background: #f3f4f6; color: #374151; }
+
+  .callout {
+    background: #f7f8fa;
+    border-left: 3px solid #3b82d4;
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+  .callout.warn { border-left-color: #c2410c; }
+
+  .section-num {
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #3b82d4;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 22px;
+    margin-right: 7px;
+    vertical-align: middle;
+  }
+
+  .footer {
+    margin-top: 48px;
+    padding-top: 14px;
+    border-top: 1px solid #e5e7eb;
+    text-align: center;
+    color: #57606a;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>Finance Dashboard — Implementation Plan</h1>
+  <p class="subtitle">React market analytics app · IBM + up to 4 competitors · Yahoo Finance data · December 2026</p>
+
+  
+  <h2><span class="section-num">1</span> Project Overview &amp; Constraints</h2>
+  <p>The application tracks IBM (<code>IBM</code>) alongside up to four user-configurable competitor tickers. It renders price and percentage-change data across three time windows — <strong>current day</strong>, <strong>last 7 days</strong>, and <strong>last quarter (≈63 trading days)</strong> — using Yahoo Finance as the sole data source, accessed via a lightweight proxy to avoid CORS restrictions.</p>
+  <div class="callout warn">
+    <strong>Yahoo Finance API note.</strong> Yahoo Finance does not publish an official free API. The community-standard approach is the unofficial <code>yahoo-finance2</code> npm library (server-side) or a thin Express/Fastify proxy that calls <code>https://query1.finance.yahoo.com</code>. The proxy also absorbs rate-limit back-off, caching, and secret handling, keeping the React client clean.
+  </div>
+
+  
+  <h2><span class="section-num">2</span> Source Folder Structure</h2>
+  <pre>finance-dashboard/
+├── proxy/                      ← Node.js data-fetching proxy (Express + yahoo-finance2)
+│   ├── src/
+│   │   ├── index.ts            ← server entry, routes registration
+│   │   ├── routes/
+│   │   │   └── quotes.ts       ← GET /api/quote/:symbol, /api/chart/:symbol
+│   │   ├── services/
+│   │   │   └── yahooFinance.ts ← thin wrapper around yahoo-finance2
+│   │   └── middleware/
+│   │       ├── cache.ts        ← in-memory TTL cache (node-cache)
+│   │       └── errorHandler.ts
+│   ├── package.json
+│   └── tsconfig.json
+│
+├── src/                        ← React application (Vite + TypeScript)
+│   ├── main.tsx
+│   ├── App.tsx
+│   ├── components/
+│   │   ├── layout/
+│   │   │   ├── AppShell.tsx    ← top nav, sidebar, content area
+│   │   │   └── Header.tsx
+│   │   ├── dashboard/
+│   │   │   ├── DashboardPage.tsx      ← page-level orchestrator
+│   │   │   ├── TimeWindowTabs.tsx     ← Day / 7-Day / Quarter selector
+│   │   │   ├── TickerGrid.tsx         ← responsive card grid
+│   │   │   ├── TickerCard.tsx         ← single-stock summary card
+│   │   │   └── CompetitorSelector.tsx ← add/remove competitor tickers
+│   │   ├── charts/
+│   │   │   ├── PriceLineChart.tsx     ← multi-series price chart
+│   │   │   ├── ChangeBarChart.tsx     ← % change grouped bar chart
+│   │   │   └── ChartContainer.tsx     ← loading/error wrapper
+│   │   └── common/
+│   │       ├── ErrorBoundary.tsx
+│   │       ├── Spinner.tsx
+│   │       └── Badge.tsx
+│   ├── services/
+│   │   ├── api.ts              ← Axios instance, base URL, interceptors
+│   │   ├── quotes.ts           ← fetchQuote(), fetchChartData()
+│   │   └── types.ts            ← shared TypeScript interfaces
+│   ├── store/
+│   │   ├── index.ts            ← Zustand store root
+│   │   ├── tickerSlice.ts      ← selected tickers, competitor list
+│   │   └── windowSlice.ts      ← active time window
+│   ├── hooks/
+│   │   ├── useQuotes.ts        ← React Query: snapshot quotes
+│   │   ├── useChartData.ts     ← React Query: OHLC / close series
+│   │   └── useTimeWindow.ts    ← derives interval &amp; range from active window
+│   ├── utils/
+│   │   ├── formatters.ts       ← currency, percent, date formatters
+│   │   └── colors.ts           ← stable ticker→color mapping
+│   └── __tests__/              ← co-located unit &amp; integration tests
+│
+├── .github/
+│   ├── ISSUE_TEMPLATE/
+│   │   ├── bug_report.md
+│   │   └── feature_request.md
+│   └── workflows/
+│       ├── ci.yml              ← lint + typecheck + unit tests on PR
+│       └── preview.yml         ← Vite preview build on PR
+├── vite.config.ts
+├── vitest.config.ts
+├── package.json
+└── README.md</pre>
+
+  
+  <h2><span class="section-num">3</span> React Component Boundaries</h2>
+  <table>
+    <tr>
+      <th>Component</th>
+      <th>Responsibility</th>
+      <th>Receives</th>
+    </tr>
+    <tr>
+      <td><code>DashboardPage</code></td>
+      <td>Reads Zustand store; dispatches <code>useQuotes</code> and <code>useChartData</code> hooks; owns page-level error boundary</td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td><code>TimeWindowTabs</code></td>
+      <td>UI for day / 7d / quarter selection; writes to <code>windowSlice</code></td>
+      <td>active window (from store)</td>
+    </tr>
+    <tr>
+      <td><code>TickerGrid</code></td>
+      <td>Lays out one <code>TickerCard</code> per symbol in a CSS grid</td>
+      <td>quotes array, loading state</td>
+    </tr>
+    <tr>
+      <td><code>TickerCard</code></td>
+      <td>Displays price, change, change %, volume; colour-coded delta</td>
+      <td>single <code>QuoteResult</code> object</td>
+    </tr>
+    <tr>
+      <td><code>CompetitorSelector</code></td>
+      <td>Combobox/autocomplete to add or remove tickers; validates against proxy before commit</td>
+      <td>current competitor list (from store)</td>
+    </tr>
+    <tr>
+      <td><code>PriceLineChart</code></td>
+      <td>Multi-series Recharts <code>LineChart</code>; one line per ticker; x-axis is date/time</td>
+      <td>series data array, time window</td>
+    </tr>
+    <tr>
+      <td><code>ChangeBarChart</code></td>
+      <td>Grouped <code>BarChart</code> showing % change per ticker for the selected window</td>
+      <td>change data array</td>
+    </tr>
+    <tr>
+      <td><code>ChartContainer</code></td>
+      <td>Renders <code>Spinner</code> while loading, <code>ErrorBoundary</code> fallback on failure, chart when ready</td>
+      <td>isLoading, isError, children</td>
+    </tr>
+  </table>
+
+  <div class="callout">
+    <strong>Design rule.</strong> No component below <code>DashboardPage</code> calls a hook that fires a network request directly. All data flows down as props so components stay pure and independently testable.
+  </div>
+
+  
+  <h2><span class="section-num">4</span> Data Service Abstractions</h2>
+  <h3>Proxy layer (Node.js)</h3>
+  <p>Two endpoints expose all data the client needs:</p>
+  <table>
+    <tr><th>Endpoint</th><th>Yahoo Finance call</th><th>Cache TTL</th></tr>
+    <tr><td><code>GET /api/quote/:symbol</code></td><td><code>yahooFinance.quote(symbol)</code></td><td>30 s (day view) / 5 min</td></tr>
+    <tr><td><code>GET /api/chart/:symbol?range=1d|7d|3mo&amp;interval=5m|1h|1d</code></td><td><code>yahooFinance.chart(symbol, {range, interval})</code></td><td>5 min / 30 min / 2 h</td></tr>
+  </table>
+  <p>The proxy maps time-window labels to Yahoo Finance <code>range</code>/<code>interval</code> pairs and strips unused fields before forwarding, keeping the client payload small.</p>
+
+  <h3>Client service layer (<code>src/services/</code>)</h3>
+  <pre>// services/types.ts
+export interface QuoteResult {
+  symbol: string;
+  shortName: string;
+  regularMarketPrice: number;
+  regularMarketChange: number;
+  regularMarketChangePercent: number;
+  regularMarketVolume: number;
+  marketState: 'REGULAR' | 'PRE' | 'POST' | 'CLOSED';
+}
+
+export interface ChartPoint { timestamp: number; close: number; }
+export interface ChartSeries { symbol: string; data: ChartPoint[]; }
+
+export type TimeWindow = 'day' | '7d' | 'quarter';</pre>
+
+  <pre>// services/quotes.ts
+import { api } from './api';
+import type { QuoteResult, ChartSeries, TimeWindow } from './types';
+
+export const fetchQuote = (symbol: string): Promise&lt;QuoteResult&gt; =&gt;
+  api.get(`/quote/${symbol}`).then(r =&gt; r.data);
+
+const WINDOW_PARAMS: Record&lt;TimeWindow, { range: string; interval: string }&gt; = {
+  day:     { range: '1d',  interval: '5m'  },
+  '7d':    { range: '7d',  interval: '1h'  },
+  quarter: { range: '3mo', interval: '1d'  },
+};
+
+export const fetchChartData = (symbol: string, window: TimeWindow): Promise&lt;ChartSeries&gt; =&gt;
+  api.get(`/chart/${symbol}`, { params: WINDOW_PARAMS[window] }).then(r =&gt; r.data);</pre>
+
+  
+  <h2><span class="section-num">5</span> Charting Approach</h2>
+  <p><strong>Library: Recharts</strong> (composable React components, TypeScript-first, no canvas dependency).</p>
+  <table>
+    <tr><th>View</th><th>Chart type</th><th>Key config</th></tr>
+    <tr>
+      <td>Current day</td>
+      <td><code>LineChart</code> (intraday price)</td>
+      <td>5-min intervals; x-axis formatted as HH:mm; reference line at previous close</td>
+    </tr>
+    <tr>
+      <td>Last 7 days</td>
+      <td><code>LineChart</code> (hourly closes)</td>
+      <td>x-axis day+hour; <code>ReferenceLine</code> at week start</td>
+    </tr>
+    <tr>
+      <td>Last quarter</td>
+      <td><code>LineChart</code> (daily closes) + <code>BarChart</code> (% change summary)</td>
+      <td>x-axis daily dates; logarithmic y-axis optional for large divergence</td>
+    </tr>
+  </table>
+  <p>All series share a <strong>stable colour map</strong> derived from ticker symbol (from <code>utils/colors.ts</code>) so IBM is always the same colour across charts and time windows. A shared <code>&lt;Legend /&gt;</code> component is rendered once above the chart pair, not duplicated inside each.</p>
+
+  
+  <h2><span class="section-num">6</span> State Management Strategy</h2>
+  <p>Two distinct state layers handle different concerns:</p>
+
+  <h3>Server state → TanStack Query (React Query)</h3>
+  <ul>
+    <li>All network data lives in React Query's cache. Stale times match proxy TTLs.</li>
+    <li><code>useQuotes(symbols)</code> fires one <code>fetchQuote</code> query per symbol in parallel using <code>useQueries</code>.</li>
+    <li><code>useChartData(symbols, window)</code> similarly fans out chart requests and merges results into a <code>ChartSeries[]</code>.</li>
+    <li>Auto-refetch on window focus is <strong>enabled for the day view only</strong>; disabled for 7d and quarter to avoid hammering the proxy.</li>
+  </ul>
+
+  <h3>Client state → Zustand</h3>
+  <ul>
+    <li><strong><code>tickerSlice</code></strong>: IBM is always present and cannot be removed. Competitors are stored in an ordered array (max 4). Persisted to <code>localStorage</code> via the <code>zustand/middleware/persist</code> plugin.</li>
+    <li><strong><code>windowSlice</code></strong>: active <code>TimeWindow</code> enum value. Not persisted (always starts on day view).</li>
+  </ul>
+
+  <div class="callout">
+    Zustand is chosen over Redux because the state tree is small and flat. React Query eliminates the common Redux anti-pattern of storing server data in client state.
+  </div>
+
+  
+  <h2><span class="section-num">7</span> Error Handling</h2>
+  <table>
+    <tr><th>Layer</th><th>Failure scenario</th><th>Handling</th></tr>
+    <tr>
+      <td>Proxy</td>
+      <td>Yahoo Finance unreachable or rate-limited</td>
+      <td>Return cached stale data if available; otherwise respond <code>503</code> with <code>{ error, retryAfter }</code> JSON</td>
+    </tr>
+    <tr>
+      <td>Proxy</td>
+      <td>Unknown ticker symbol</td>
+      <td>Yahoo returns empty result; proxy returns <code>404 { error: "Symbol not found" }</code></td>
+    </tr>
+    <tr>
+      <td>React Query</td>
+      <td>Network / 5xx</td>
+      <td>3 automatic retries with exponential back-off; <code>isError</code> flag surfaced to <code>ChartContainer</code></td>
+    </tr>
+    <tr>
+      <td>React Query</td>
+      <td>404 (bad ticker)</td>
+      <td>No retry; error message surfaced immediately; <code>CompetitorSelector</code> shows inline validation error</td>
+    </tr>
+    <tr>
+      <td>React</td>
+      <td>Render crash inside a chart</td>
+      <td><code>ErrorBoundary</code> wraps each <code>ChartContainer</code>; shows graceful fallback card instead of blank screen</td>
+    </tr>
+    <tr>
+      <td>Axios interceptor</td>
+      <td>All 4xx/5xx</td>
+      <td>Normalises error shape to <code>{ status, message }</code> before React Query sees it</td>
+    </tr>
+  </table>
+
+  
+  <h2><span class="section-num">8</span> Test Strategy</h2>
+
+  <h3>Unit tests — Vitest + React Testing Library</h3>
+  <ul>
+    <li><strong>Service layer</strong>: mock Axios adapter; verify <code>fetchQuote</code> and <code>fetchChartData</code> map responses to typed objects; test 404 / 503 error normalisation.</li>
+    <li><strong>Utilities</strong>: <code>formatters.ts</code> and <code>colors.ts</code> — pure functions, 100% coverage target.</li>
+    <li><strong>Hooks</strong>: wrap in <code>QueryClientProvider</code> + MSW mock server; assert loading/success/error states for <code>useQuotes</code> and <code>useChartData</code>.</li>
+    <li><strong>Components</strong>: <code>TickerCard</code> renders correct price and colour class; <code>TimeWindowTabs</code> calls store action on click; <code>CompetitorSelector</code> validates and rejects duplicate/unknown tickers.</li>
+  </ul>
+
+  <h3>Integration tests — Vitest + MSW</h3>
+  <ul>
+    <li>Render <code>DashboardPage</code> with MSW intercepting all proxy calls; assert full data flow for each time window.</li>
+    <li>Simulate Yahoo Finance 503 → verify stale-data banner appears.</li>
+    <li>Add fifth competitor → verify UI rejects the action.</li>
+  </ul>
+
+  <h3>End-to-end tests — Playwright (optional, Phase 2)</h3>
+  <ul>
+    <li>Spin up proxy + Vite dev server; navigate full user journey: load page → switch windows → add/remove competitor → verify chart re-renders.</li>
+  </ul>
+
+  <h3>Coverage target</h3>
+  <ul>
+    <li>Services + utilities: 90%+</li>
+    <li>Hooks: 80%+</li>
+    <li>Components: key interaction paths covered; visual pixel-perfection is out of scope for unit tests</li>
+  </ul>
+
+  
+  <h2><span class="section-num">9</span> Local Validation Steps</h2>
+  <pre># 1. Install dependencies (run once)
+npm install                        # root (React app)
+cd proxy &amp;&amp; npm install &amp;&amp; cd ..
+
+# 2. Type-check everything
+npm run typecheck                  # tsc --noEmit for src/
+cd proxy &amp;&amp; npm run typecheck &amp;&amp; cd ..
+
+# 3. Lint
+npm run lint                       # ESLint + react-hooks + import rules
+
+# 4. Unit + integration tests
+npm run test                       # vitest run --coverage
+
+# 5. Dev server (both proxy and Vite in parallel)
+npm run dev                        # concurrently: vite + ts-node proxy/src/index.ts
+
+# 6. Production build smoke test
+npm run build                      # vite build; must have zero TS errors and no warnings</pre>
+  <p>All six steps are encoded as scripts in <code>package.json</code>. Steps 2–4 must pass before any PR can be merged (enforced by CI).</p>
+
+  
+  <h2><span class="section-num">10</span> GitHub-Driven Feature Evolution</h2>
+
+  <h3>Repository setup</h3>
+  <ul>
+    <li>Branch protection on <code>main</code>: require passing CI (<code>ci.yml</code>), at least one review approval, no force-push.</li>
+    <li><code>CODEOWNERS</code> file maps <code>src/services/</code> and <code>proxy/</code> to the data team; <code>src/components/</code> to the frontend team.</li>
+  </ul>
+
+  <h3>Issue labels</h3>
+  <table>
+    <tr><th>Label</th><th>Meaning</th></tr>
+    <tr><td><code>type: feature</code></td><td>New capability (new chart type, new ticker field, etc.)</td></tr>
+    <tr><td><code>type: bug</code></td><td>Incorrect price/date rendering or data fetch failure</td></tr>
+    <tr><td><code>type: data</code></td><td>Yahoo Finance mapping, caching, or proxy issue</td></tr>
+    <tr><td><code>type: ui</code></td><td>Layout, accessibility, responsive design</td></tr>
+    <tr><td><code>priority: P1</code></td><td>Blocking — broken data or crash in production</td></tr>
+  </table>
+
+  <h3>PR conventions</h3>
+  <ul>
+    <li>Branch names: <code>feat/&lt;issue-number&gt;-short-slug</code>, <code>fix/&lt;issue-number&gt;-short-slug</code>.</li>
+    <li>PR description must reference the issue (<code>Closes #42</code>) and include a <strong>testing notes</strong> section describing how the reviewer should validate the change locally.</li>
+    <li>PRs that touch <code>proxy/services/yahooFinance.ts</code> must include or update MSW fixtures so tests do not make real network calls.</li>
+  </ul>
+
+  <h3>CI workflow (<code>.github/workflows/ci.yml</code>)</h3>
+  <pre>on: [pull_request]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: 'npm' }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test -- --coverage
+      - run: npm run build</pre>
+
+  <h3>Planned feature milestones</h3>
+  <table>
+    <tr><th>Milestone</th><th>Issues included</th></tr>
+    <tr><td>v0.1 — Core scaffold</td><td>Vite init, proxy setup, Zustand + RQ wiring, IBM hardcoded</td></tr>
+    <tr><td>v0.2 — Live data</td><td>Real Yahoo Finance calls, 3 time windows, PriceLineChart</td></tr>
+    <tr><td>v0.3 — Competitors</td><td>CompetitorSelector, max-4 guard, localStorage persistence</td></tr>
+    <tr><td>v0.4 — Charts &amp; polish</td><td>ChangeBarChart, responsive layout, colour map, error states</td></tr>
+    <tr><td>v0.5 — Tests &amp; CI</td><td>MSW fixtures, Vitest coverage gates, GitHub Actions CI</td></tr>
+    <tr><td>v1.0 — Production</td><td>Playwright E2E, README, deployment config</td></tr>
+  </table>
+
+  
+  <h2><span class="section-num">11</span> Key Dependency Summary</h2>
+  <table>
+    <tr><th>Package</th><th>Role</th><th>Where</th></tr>
+    <tr><td><code>vite</code> + <code>@vitejs/plugin-react</code></td><td>Build tool &amp; dev server</td><td>client</td></tr>
+    <tr><td><code>react</code> 18, <code>react-dom</code></td><td>UI runtime</td><td>client</td></tr>
+    <tr><td><code>typescript</code> 5</td><td>Static typing</td><td>both</td></tr>
+    <tr><td><code>recharts</code></td><td>Composable chart components</td><td>client</td></tr>
+    <tr><td><code>@tanstack/react-query</code></td><td>Server state, caching, retries</td><td>client</td></tr>
+    <tr><td><code>zustand</code></td><td>Lightweight client state</td><td>client</td></tr>
+    <tr><td><code>axios</code></td><td>HTTP client with interceptors</td><td>client</td></tr>
+    <tr><td><code>express</code></td><td>Proxy HTTP server</td><td>proxy</td></tr>
+    <tr><td><code>yahoo-finance2</code></td><td>Yahoo Finance API wrapper</td><td>proxy</td></tr>
+    <tr><td><code>node-cache</code></td><td>In-memory TTL cache</td><td>proxy</td></tr>
+    <tr><td><code>vitest</code> + <code>@testing-library/react</code></td><td>Unit &amp; integration tests</td><td>client</td></tr>
+    <tr><td><code>msw</code></td><td>API mocking in tests</td><td>client</td></tr>
+    <tr><td><code>concurrently</code></td><td>Run proxy + Vite together in dev</td><td>root</td></tr>
+  </table>
+
+  <div class="footer">Made with IBM Bob</div>
+</div>
+</body>
+</html>
