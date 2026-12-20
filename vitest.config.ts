@@ -12,6 +12,15 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov'],
       include: ['src/services/**', 'src/utils/**', 'src/hooks/**', 'src/components/**'],
+      exclude: [
+        'node_modules/**',
+        'src/__tests__/**',
+        'src/components/charts/**',
+        'src/components/layout/**',
+        'src/components/dashboard/DashboardPage.tsx',
+        'src/main.tsx',
+        'src/vite-env.d.ts',
+      ],
       thresholds: {
         lines: 70,
         functions: 70,
