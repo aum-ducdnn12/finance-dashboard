@@ -214,7 +214,16 @@ function buildSeries(symbol: string, window: TimeWindow): ChartSeries {
 // Pre-build all chart series so they are created once and reused on every call.
 const MOCK_CHART_CACHE = new Map<string, ChartSeries>();
 
+/**
+ * Returns the mock chart series for a known symbol.
+ * Throws an error carrying `status: 404` for symbols not in MOCK_QUOTES,
+ * mirroring the proxy's "Symbol not found" response. Called from the async
+ * `fetchChartData`, so callers observe it as a rejected promise.
+ */
 export function getMockChartSeries(symbol: string, window: TimeWindow): ChartSeries {
+  if (!Object.prototype.hasOwnProperty.call(MOCK_QUOTES, symbol)) {
+    throw Object.assign(new Error(`Mock: symbol not found: ${symbol}`), { status: 404 });
+  }
   const key = `${symbol}:${window}`;
   if (!MOCK_CHART_CACHE.has(key)) {
     MOCK_CHART_CACHE.set(key, buildSeries(symbol, window));

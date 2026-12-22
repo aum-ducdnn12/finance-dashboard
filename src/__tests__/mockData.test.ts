@@ -48,6 +48,19 @@ describe('getMockChartSeries', () => {
     expect(ibm.data[0].close).not.toBe(msft.data[0].close);
   });
 
+  it('throws an error carrying status 404 for an unknown symbol', () => {
+    expect(() => getMockChartSeries('NOPE', 'day')).toThrow(/symbol not found/i);
+    try {
+      getMockChartSeries('NOPE', 'day');
+    } catch (err) {
+      expect((err as { status?: number }).status).toBe(404);
+    }
+  });
+
+  it('does not treat Object.prototype keys as known symbols', () => {
+    expect(() => getMockChartSeries('constructor', 'day')).toThrow();
+  });
+
   it('every data point has a positive close price', () => {
     const series = getMockChartSeries('ORCL', 'quarter');
     series.data.forEach((pt) => {
