@@ -1,4 +1,4 @@
-import { useTickerStore } from '@/store';
+import { useTickerStore, useSelectedCompanyStore, IBM_SYMBOL } from '@/store';
 import { useQuotes } from '@/hooks/useQuotes';
 import { useChartData } from '@/hooks/useChartData';
 import { useTimeWindow } from '@/hooks/useTimeWindow';
@@ -8,6 +8,7 @@ import { CompetitorSelector } from './CompetitorSelector';
 import { ChartContainer } from '@/components/charts/ChartContainer';
 import { PriceLineChart } from '@/components/charts/PriceLineChart';
 import { ChangeBarChart } from '@/components/charts/ChangeBarChart';
+import { SelectedCompanyPanel } from './SelectedCompanyPanel';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import styles from './DashboardPage.module.css';
 
@@ -31,6 +32,15 @@ export function DashboardPage() {
   const quoteData = quoteResults
     .filter((r) => r.isSuccess && r.data != null)
     .map((r) => r.data!);
+
+  // Selected-company comparison: independent of the tracked symbols above.
+  const { selectedSymbol, selectCompany, clearSelection } = useSelectedCompanyStore();
+  const [selectedResult] = useChartData(selectedSymbol ? [selectedSymbol] : [], activeWindow);
+  const ibmSeries = chartSeries.find((s) => s.symbol === IBM_SYMBOL);
+  const comparisonSeries = [
+    ...(selectedResult?.data ? [selectedResult.data] : []),
+    ...(selectedSymbol !== IBM_SYMBOL && ibmSeries ? [ibmSeries] : []),
+  ];
 
   return (
     <div className={styles.page}>
@@ -74,6 +84,20 @@ export function DashboardPage() {
           </ErrorBoundary>
         </section>
       )}
+
+      {/* User-selected company vs IBM (% change) */}
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Selected Company vs IBM</h2>
+        <SelectedCompanyPanel
+          selectedSymbol={selectedSymbol}
+          series={comparisonSeries}
+          isLoading={selectedResult?.isLoading ?? false}
+          error={selectedResult?.error ?? null}
+          window={activeWindow}
+          onSelect={selectCompany}
+          onClear={clearSelection}
+        />
+      </section>
     </div>
   );
 }
